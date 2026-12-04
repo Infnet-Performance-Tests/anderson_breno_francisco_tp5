@@ -67,6 +67,9 @@ def create_app() -> FastAPI:
         # O /redoc foi desligado: duplicava a documentação com outro script de CDN sem SRI.
         docs_url=None,
         redoc_url=None,
+        # TP5: com DOCS_ENABLED=0, nem a spec (/openapi.json) nem o Swagger (/docs) sobem
+        # (mitigação do achado Baixo do pentest — exposição da documentação).
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     application.state.limiter = limiter
     application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -78,7 +81,8 @@ def create_app() -> FastAPI:
     )
     application.add_middleware(SecurityHeadersMiddleware)
     application.include_router(api_router)
-    application.include_router(docs_router)
+    if settings.docs_enabled:
+        application.include_router(docs_router)
     return application
 
 
