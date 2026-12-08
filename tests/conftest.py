@@ -6,8 +6,14 @@
   e antes de cada login de fixture, para que um teste não esgote o limite do seguinte.
 """
 
+import os
 import sys
 from pathlib import Path
+
+# TP5: a API não tem mais segredo JWT padrão e falha o boot sem JWT_SECRET_KEY
+# (correção do achado Alto do pentest). A suíte define um segredo próprio de teste
+# — assim como o CI em .github/workflows/ci.yml — antes de importar o app.
+os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-not-used-in-any-deploy")
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "fastapi"))

@@ -342,6 +342,7 @@ O notebook já está executado, com todas as saídas salvas, e lê o CSV de `dat
 | Controle | Onde |
 | --- | --- |
 | JWT HS256 com `sub`, `iat` e `exp` (30 min); só o algoritmo configurado é aceito | `security/jwt.py` |
+| `JWT_SECRET_KEY` só vem do ambiente, sem default no código; a API falha o boot se ela faltar | `config.py` |
 | Usuários no banco com senha em hash PBKDF2-SHA256 (310 mil iterações) | `security/passwords.py`, `sqlite_populate.py` |
 | Login sem enumeração de usuários (mesmo `401` e verificação de hash mesmo sem usuário) | `application/auth_facade.py` |
 | Token só vale para usuário existente e ativo | `security/dependencies.py` |
@@ -373,6 +374,25 @@ Para que os controles exigidos pudessem ser testados de ponta a ponta, a API foi
 5. **Correções dos findings Medium do ZAP** em `/docs` (ver abaixo) e desligamento do
    `/redoc`.
 6. **Testes reunidos em `tests/`** (antes divididos entre `tests/` e `fastapi/tests/`).
+
+### Correções do TP5 (achados do pentest adversário)
+
+O teste adversarial da outra equipe (relatório em PDF na raiz do projeto de bloco) encontrou,
+contra esta API, **um achado Alto e um Baixo**. Ambos foram corrigidos neste TP5. Regressão em
+[`tests/test_tp5_correcao_pentest.py`](tests/test_tp5_correcao_pentest.py).
+
+1. **Segredo JWT padrão fixo no código (Alto — bypass de autenticação).** Havia um default
+   (`local-development-only-secret-change-before-deploying`) em `config.py`, e o
+   `docker-compose.yml` não definia `JWT_SECRET_KEY`: um deploy sem a variável rodava com um
+   segredo conhecido, e qualquer pessoa com acesso ao repositório podia forjar tokens de
+   qualquer usuário. **Correção:** o default foi removido — `JWT_SECRET_KEY` só vem do ambiente
+   e **a API falha o boot (`ConfigError`) se ela não estiver definida**. O `docker-compose.yml`
+   agora exige a variável (`${JWT_SECRET_KEY:?...}`) e o `.env.example` orienta gerá-la com
+   `openssl rand -hex 32`.
+2. **Documentação exposta (Baixo — information disclosure).** `/docs` e `/openapi.json` eram
+   sempre públicos. **Correção:** a documentação é controlada por `DOCS_ENABLED` (padrão `1`,
+   mantém a demo e o SRI/CSP do TP3); com `DOCS_ENABLED=0`, nem o Swagger nem a spec OpenAPI são
+   servidos — útil para um deploy de produção.
 
 ### Auditoria OWASP ZAP
 

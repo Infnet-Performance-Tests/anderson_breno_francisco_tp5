@@ -15,3 +15,4 @@ build/
 
 # Artefatos derivados da EDA (o dataset original em data/ É versionado)
 data/processed/
+agente/memoria_agente.db

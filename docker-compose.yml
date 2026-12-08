@@ -3,6 +3,12 @@ name: support-agent-api
 services:
   api:
     build: .
+    # TP5: o container recebe JWT_SECRET_KEY do ambiente/.env. O `:?` faz o
+    # `docker compose up` falhar com mensagem clara se a variável não estiver
+    # definida — não há segredo padrão (correção do achado Alto do pentest).
+    # Gere a chave com `openssl rand -hex 32` e coloque-a no .env.
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?defina JWT_SECRET_KEY no .env (ex.: openssl rand -hex 32)}
     env_file:
       - path: .env
         required: false

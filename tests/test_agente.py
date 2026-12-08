@@ -8,11 +8,13 @@ import asyncio
 import json
 
 import httpx
+import pydantic
 import pytest
 
 from agente.atendente import (
     INSTRUCOES,
     LIMIAR_CONFIANCA,
+    BuscarPredicaoInput,
     SuporteApi,
     construir_agente,
     formatar_resultado,
@@ -66,10 +68,41 @@ def test_formatar_resultado_sinaliza_baixa_confianca():
     assert saida["baixa_confianca"] is True
 
 
-def test_agente_tem_a_ferramenta_e_o_prompt_de_atendimento():
+def test_agente_tem_as_ferramentas_e_o_prompt_de_atendimento():
     agente = construir_agente("modelo-de-teste")
 
-    assert [t.name for t in agente.tools] == ["classificar_intencao"]
-    assert agente.model_settings.tool_choice == "required"
+    # TP5: duas ferramentas — a de classificação (TP4) e a de busca de predição (TP5).
+    assert [t.name for t in agente.tools] == ["classificar_intencao", "buscar_predicao"]
+    # Padrão "auto": os modelos Claude 5 rejeitam forced tool use; o prompt obriga a classificar.
+    assert agente.model_settings.tool_choice == "auto"
     assert "classificar_intencao" in INSTRUCOES
+    assert "buscar_predicao" in INSTRUCOES
     assert "atendimento ao cliente" in INSTRUCOES
+
+
+def test_construir_agente_aceita_tool_use_behavior_e_tool_choice():
+    """TP5: as configurações pedidas na tarefa 2 são aplicadas ao agente."""
+    agente = construir_agente(
+        "modelo-de-teste",
+        tool_use_behavior="stop_on_first_tool",
+        tool_choice="classificar_intencao",
+    )
+
+    assert agente.tool_use_behavior == "stop_on_first_tool"
+    assert agente.model_settings.tool_choice == "classificar_intencao"
+
+    padrao = construir_agente("modelo-de-teste")
+    assert padrao.tool_use_behavior == "run_llm_again"
+
+
+def test_buscar_predicao_tem_input_pydantic_tipado():
+    """TP5, tarefa 1: a ferramenta extra define os inputs com um modelo Pydantic."""
+    assert issubclass(BuscarPredicaoInput, pydantic.BaseModel)
+
+    ok = BuscarPredicaoInput(prediction_id=3)
+    assert ok.prediction_id == 3
+
+    # prediction_id é int >= 1: valores inválidos são rejeitados na validação.
+    for invalido in (0, -1, "abc"):
+        with pytest.raises(pydantic.ValidationError):
+            BuscarPredicaoInput(prediction_id=invalido)
