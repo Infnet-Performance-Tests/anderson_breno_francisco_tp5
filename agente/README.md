@@ -4,6 +4,12 @@
 O agente classifica cada mensagem do cliente com o modelo treinado da API e responde a partir
 da intenção encontrada.
 
+> **TP5:** este README descreve a base do agente (TP4). No TP5 ele ganhou uma 2ª ferramenta
+> (`buscar_predicao`, input Pydantic via `requests`), memória persistente (`SQLiteSession`) e a
+> demo de `tool_use_behavior`/`tool_choice`, e passou a rodar por padrão com um modelo **Claude**
+> (endpoint OpenAI-compat da Anthropic). Esses acréscimos, com as execuções em `claude-opus-5-5`,
+> estão em [`../others/agente_tp5.md`](../others/agente_tp5.md).
+
 ```
 cliente ──► Runner.run(agente, histórico, context=SuporteApi)
                │
@@ -18,7 +24,7 @@ cliente ──► Runner.run(agente, histórico, context=SuporteApi)
 | --- | --- |
 | System prompt | `INSTRUCOES`: atendente de uma loja online. Classifica toda mensagem antes de responder, traduzindo-a para o inglês, que é o idioma do modelo. Usa a intenção para orientar a resposta. Pede esclarecimento quando a confiança fica abaixo de 0,6. Responde no idioma do cliente. Não inventa status, prazos ou valores, não diz que executou reembolso ou cancelamento e nunca pede senha ou dados de cartão. |
 | Ferramenta | `classificar_intencao(mensagem_em_ingles)`, decorada com `@function_tool`. Usa o `SuporteApi` recebido pelo contexto do `Runner` para fazer login em `/auth/token` e chamar `POST /classify` com o JWT. Se o token expirou, renova uma vez. Devolve ao LLM a intenção, a confiança, a flag `baixa_confianca` e as 5 probabilidades. |
-| Ciclo | `await Runner.run(agente, entrada, context=api)`. Entre os turnos, o histórico é carregado com `resultado.to_input_list()`. `ModelSettings(tool_choice="required")` obriga a classificar toda mensagem. |
+| Ciclo | `await Runner.run(agente, entrada, context=api)`. Entre os turnos, o histórico é carregado com `resultado.to_input_list()`. O agente usa `ModelSettings(tool_choice="auto")`: o modelo decide chamar a ferramenta e a classificação é garantida pela regra nº 1 do prompt. (No TP4, com OpenAI/Ollama, era `tool_choice="required"`; os modelos Claude 5 rejeitam forced tool use — ver [`../others/agente_tp5.md`](../others/agente_tp5.md).) |
 | Privacidade | O tracing do SDK fica desligado (`set_tracing_disabled(True)`), porque ele enviaria as conversas dos clientes para a OpenAI. As credenciais vêm só de variáveis de ambiente. |
 
 ## Como rodar
@@ -66,9 +72,11 @@ No Windows (PowerShell), use `$env:AGENTE_USERNAME="alice"` no lugar de `export`
 Os testes do agente (`tests/test_agente.py`) não chamam LLM. Eles executam a ferramenta contra
 o app em memória: login, Bearer token, `/classify` e o modelo.
 
-## Conversa de demonstração
+## Conversa de demonstração (TP4 — Ollama local)
 
-Saída real de `python agente/atendente.py`, executada em 02/12/2026:
+Saída real de `python agente/atendente.py` **no TP4**, executada em 02/12/2026 com um modelo
+local (por isso `tool_choice="required"` ainda valia aqui). As execuções do TP5, com Claude, estão
+em [`../others/agente_tp5.md`](../others/agente_tp5.md) e em `pentest/tp5/evidencias/agente_*.txt`.
 
 - modelo `qwen3-vl:8b` no Ollama local, com contexto de 8192 tokens;
 - API local, autenticada como `alice`;

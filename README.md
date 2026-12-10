@@ -8,7 +8,7 @@ Repositórios:
 - tp4 - https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp4
 - tp5 - https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp5
 
-### [![CI](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp2/actions/workflows/ci.yml/badge.svg?branch=tp3)](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp2/actions/workflows/ci.yml)
+### [![CI](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp5/actions/workflows/ci.yml/badge.svg)](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp5/actions/workflows/ci.yml)
 
 ## Objetivo do projeto
 
@@ -36,6 +36,16 @@ O TP4 entrega a fase preditiva:
 - um agente de atendimento feito com o OpenAI Agents SDK, que usa a rota como ferramenta
   ([`agente/README.md`](agente/README.md)).
 
+O **TP5** fecha o projeto com o teste adversarial e a resposta a ele:
+
+- **pentest** da API de outro grupo, com relatório técnico (vulnerabilidades, CVSS, metodologia) e
+  a análise/correção do ataque que sofremos ([`pentest/relatorio-final.md`](pentest/relatorio-final.md),
+  [`pentest/resposta-colega.md`](pentest/resposta-colega.md));
+- **correção** dos achados na nossa própria API (segredo JWT obrigatório, `/docs` desligável);
+- **agente estendido**: 2ª ferramenta `buscar_predicao` (input Pydantic, via `requests`), memória
+  persistente (`SQLiteSession`) e a demo de `tool_use_behavior`/`tool_choice`
+  ([`others/agente_tp5.md`](others/agente_tp5.md)).
+
 ---
 
 ## Estrutura de pastas
@@ -56,10 +66,11 @@ O TP4 entrega a fase preditiva:
 │   └── bitext_customer_support.csv    # dataset de intenções da Bitext (treino do TP4)
 │
 ├── eda/
-│   └── eda_tp3.ipynb             # EDA completa (TP1, TP2 e TP3), já executada
+│   ├── eda_tp3.ipynb             # EDA completa (TP1, TP2 e TP3), já executada
+│   └── eda_tp4.ipynb             # modelagem do TP4 (TF-IDF + GridSearchCV + Bitext), executada
 │
 ├── agente/
-│   ├── atendente.py              # agente OpenAI Agents SDK que usa POST /classify (TP4)
+│   ├── atendente.py              # agente OpenAI Agents SDK: /classify + buscar_predicao (TP4/TP5)
 │   └── README.md                 # como rodar e a conversa de demonstração
 │
 ├── fastapi/                      # código-fonte da aplicação
@@ -89,7 +100,7 @@ O TP4 entrega a fase preditiva:
 │   ├── application/              # casos de uso (fronteira entre rotas e domínio)
 │   └── domain/                   # conceitos de negócio (enum das 5 intenções)
 │
-├── tests/                        # suíte pytest + TestClient (70 testes)
+├── tests/                        # suíte pytest + TestClient (81 testes)
 │
 ├── zap/
 │   ├── scan_passivo_zap_TP3.md   # análise dos findings Medium/High do TP3
@@ -98,8 +109,15 @@ O TP4 entrega a fase preditiva:
 │   ├── openapi_tp3.json          # especificação usada no scan
 │   └── tp2/                      # relatórios do TP2, preservados
 │
+├── pentest/                      # teste adversarial (TP5)
+│   ├── relatorio-final.md        #   relatório técnico (vulnerabilidades, CVSS, metodologia)
+│   ├── resposta-colega.md        #   análise do ataque do colega à nossa API + correção (Ex. 6)
+│   ├── tp5/evidencias/           #   saídas das ferramentas (sqlmap, Arjun, Burp) e do agente
+│   └── reverificacao_tp5/        #   re-verificação das correções da nossa API
+│
 ├── others/
 │   ├── classificador_tp4.md      # desempenho do classificador e do GridSearchCV (TP4)
+│   ├── agente_tp5.md             # ferramenta extra, tool_choice/behavior e memória (TP5)
 │   ├── deploy_tp4.md             # publicação da API no Render
 │   ├── planejamento_tp3.md       # modelo candidato, CountVectorizer e alvo do pentest
 │   ├── hipoteses.md              # hipóteses sobre as intenções (TP1)
@@ -120,8 +138,8 @@ Requisito: **Python 3.12 ou superior**.
 
 ```bash
 # 1. clonar e entrar no repositório
-git clone https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp2.git
-cd anderson_breno_francisco_tp2
+git clone https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp5.git
+cd anderson_breno_francisco_tp5
 
 # 2. criar e ativar o ambiente virtual
 python -m venv .venv
@@ -222,7 +240,7 @@ HTTP continua o mesmo.
 pytest tests/ -v
 ```
 
-São **70 testes**, todos usando o app real com `TestClient` e um banco SQLite temporário (o
+São **81 testes**, todos usando o app real com `TestClient` e um banco SQLite temporário (o
 `database.db` versionado não é alterado):
 
 | Arquivo | Controle verificado |
@@ -233,9 +251,10 @@ São **70 testes**, todos usando o app real com `TestClient` e um banco SQLite t
 | `test_rate_limit.py` | **Rate limiting**: a 11ª requisição em 1 minuto a `/auth/token` recebe `429`, mesmo com a senha certa; as outras rotas não são afetadas |
 | `test_sem_token.py` | **Rota protegida**: `/classify`, `/predict`, `/predictions` e `/predictions/{id}` recusam requisição sem token, com token inválido ou com esquema diferente de Bearer |
 | `test_classify.py` | **TP4**: contrato de `/classify` (intenção = classe mais provável, probabilidades somam 1), acerto em frases claras das 5 classes, nada gravado no banco, `422` para body inválido, `/predict` e `/classify` com o mesmo modelo e recusa de artefato adulterado (SHA-256) |
-| `test_agente.py` | **TP4**: a ferramenta do agente faz login, chama o `/classify` real com Bearer e renova o token expirado; o agente tem a ferramenta e o prompt de atendimento (sem chamar LLM) |
+| `test_agente.py` | **TP4/TP5**: a ferramenta faz login, chama o `/classify` real com Bearer e renova o token expirado; cobre a 2ª ferramenta `buscar_predicao` (casos 200/404), a validação Pydantic, `tool_use_behavior`/`tool_choice` e a persistência do `SQLiteSession` (sem chamar LLM) |
 | `test_headers_cors.py` | Headers HSTS, CSP, X-Frame-Options e X-Content-Type-Options; CORS só para origens da allowlist |
 | `test_health_docs.py` | `/health`, `/docs` com CSP e SRI (regressão dos findings do ZAP) e OpenAPI documentando segurança e respostas |
+| `test_tp5_correcao_pentest.py` | **TP5**: regressão das correções do pentest — a API não sobe sem `JWT_SECRET_KEY` nem com segredo de exemplo; `/docs` e `/openapi.json` desligáveis por `DOCS_ENABLED` |
 
 Análise estática: `ruff check .`
 
@@ -247,10 +266,9 @@ qualquer branch) e em pull requests: faz o checkout, configura o Python 3.12, in
 o pytest sai com código diferente de zero e o workflow termina com erro. As execuções ficam
 na aba **Actions** do repositório.
 
-**Evidência de execução bem-sucedida:** run
-[#40384632722](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp2/actions/runs/40384632722)
-(push na branch `tp3`, 26/10/2026), com o job *Tests (pytest)* concluído em 56 s:
-`ruff check .` → `All checks passed!` e `pytest tests/ -v` → `47 passed`.
+**Evidência de execução:** `ruff check .` → `All checks passed!` e `pytest tests/ -v` → `81 passed`.
+As execuções de CI ficam na aba **Actions** do repositório
+[`anderson_breno_francisco_tp5`](https://github.com/Infnet-Performance-Tests/anderson_breno_francisco_tp5/actions/workflows/ci.yml).
 
 ---
 
@@ -307,16 +325,20 @@ mesma versão do scikit-learn que o gerou.
 - a ferramenta `@function_tool classificar_intencao` faz login na API e chama `POST /classify`;
 - `Runner.run` executa o ciclo, e o histórico passa de um turno para o outro.
 
-O modelo de linguagem é configurável: OpenAI, ou qualquer endpoint compatível, como Ollama ou
-Groq. Instruções e a conversa de demonstração com 4 turnos estão em
-[`agente/README.md`](agente/README.md).
+O modelo de linguagem é configurável: **Claude** (padrão no TP5, pelo endpoint OpenAI-compat da
+Anthropic), OpenAI, ou qualquer endpoint compatível, como Ollama ou Groq. No TP5 o agente ganhou
+uma 2ª ferramenta (`buscar_predicao`, input Pydantic via `requests`), memória persistente
+(`SQLiteSession`) e a demo de `tool_use_behavior`/`tool_choice` (com `tool_choice="auto"`, já que
+os modelos Claude 5 rejeitam forced tool use) — ver [`others/agente_tp5.md`](others/agente_tp5.md).
+Instruções e a conversa de demonstração estão em [`agente/README.md`](agente/README.md).
 
 ---
 
-## Notebook (EDA, regressão e formalização)
+## Notebooks (EDA, regressão, formalização e modelagem)
 
 ```bash
-jupyter lab eda/eda_tp3.ipynb
+jupyter lab eda/eda_tp3.ipynb   # TP1-TP3: EDA, regressão e formalização
+jupyter lab eda/eda_tp4.ipynb   # TP4: modelagem do classificador (executado)
 ```
 
 O notebook já está executado, com todas as saídas salvas, e lê o CSV de `data/`:
@@ -332,6 +354,11 @@ O notebook já está executado, com todas as saídas salvas, e lê o CSV de `dat
 > **Achado importante:** neste dataset sintético, o texto não carrega sinal sobre a intenção
 > (CountVectorizer + Regressão Logística ≈ classificador aleatório, macro-F1 ≈ 0,19). As
 > alternativas estão em [`others/planejamento_tp3.md`](others/planejamento_tp3.md).
+
+O **`eda_tp4.ipynb`** fecha essa decisão: treina o classificador do TP4 na **Bitext**
+(TF-IDF + Regressão Logística, ajustado por GridSearchCV), com **macro-F1 ≈ 0,998** no conjunto de
+teste — reproduzindo, em notebook, o que o `fastapi/ml/train.py` gera. Discussão em
+[`others/classificador_tp4.md`](others/classificador_tp4.md).
 
 ---
 

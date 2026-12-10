@@ -8,6 +8,11 @@ código e uma predição simulada. O modelo de ML e o agente ainda não existem 
 diagrama como fluxos tracejados, para que a fronteira já esteja mapeada quando forem
 implementados.
 
+> **Nota (TP5).** Este DFD é a **linha de base do TP1**. A arquitetura evoluiu desde então: banco
+> SQLite com `users`/`predictions`, rotas `/classify` e `/predictions`, o agente de atendimento, e
+> o segredo JWT agora **obrigatório** (sem default). O desenho `dfd.png` ainda reflete o TP1 — sua
+> atualização está pendente.
+
 ---
 
 ## 1. Componentes do diagrama
@@ -33,7 +38,7 @@ implementados.
 | ID | Depósito | Onde vive hoje |
 | --- | --- | --- |
 | D1 | Credencial do admin | `fastapi/config.py` — login e senha em código, como exige o enunciado. |
-| D2 | Chave de assinatura JWT | Variável de ambiente `JWT_SECRET_KEY`, com valor padrão apenas para desenvolvimento. |
+| D2 | Chave de assinatura JWT | Variável de ambiente `JWT_SECRET_KEY`, **obrigatória** — sem valor padrão no código (o default inseguro foi removido no TP5, após o pentest). |
 | D3 | Dataset de tickets | `data/customer_support_tickets.csv` — contém nome e e-mail (dados pessoais). |
 | D4 | Modelo de ML | Ainda não existe. Fluxo tracejado no diagrama. |
 
@@ -87,9 +92,11 @@ Separa o processo da aplicação dos segredos (D1, D2) e dos artefatos de dados 
 - Controles pendentes: permissões restritivas de sistema de arquivos, `checksum`/versionamento
   do dataset e do futuro modelo, e rotação da chave JWT.
 
-> **Risco aceito e declarado.** A credencial do admin em código (D1) e o valor padrão da
-> chave JWT são exigências didáticas do enunciado. Em produção, D1 migraria para um provedor
-> de identidade com senha em *hash* (bcrypt/argon2) e D2 para um cofre de segredos.
+> **Risco aceito e declarado.** A credencial do admin em código (D1) é a exigência didática do
+> enunciado do TP1. Já o valor padrão da chave JWT **não** era exigido pelo enunciado: era um
+> default inseguro, identificado no pentest e **removido no TP5** (a API agora falha o boot sem
+> `JWT_SECRET_KEY`). Em produção, D1 migraria para um provedor de identidade com senha em *hash*
+> (bcrypt/argon2) e D2 para um cofre de segredos.
 
 ---
 
@@ -108,7 +115,7 @@ detecção) · **A** = Disponibilidade (precisa estar acessível quando necessá
 | **P5 Predição (stub)** | Hoje não há segredo; com o modelo real, parâmetros e regras podem ser sensíveis (risco de extração de modelo). | Precisa ser previsível e versionada — a resposta deve corresponder ao artefato aprovado. | Falha na predição não pode derrubar a API: exige *timeout* e resposta de erro controlada. |
 | **D1 Credencial admin** | **Confidencial.** Hoje em código, o que é uma exposição conhecida e aceita para fins didáticos. | Só pode ser alterada por mudança de código revisada. | Precisa estar carregada na inicialização, senão nenhum login funciona. |
 | **D2 Chave JWT** | **Confidencial — o ativo de maior valor.** Fora do versionamento (`.env` no `.gitignore`). | Trocar a chave invalida todos os tokens emitidos: mudança é uma operação controlada. | Precisa estar disponível na inicialização; sem ela, nem emissão nem validação funcionam. |
-| **D3 Dataset de tickets** | Contém **nome e e-mail** (dados pessoais). Não pode aparecer em log, gráfico, resposta da API ou exemplo de documentação. A EDA isola essas colunas e não as grava no arquivo processado. | O CSV original é preservado sem alteração; toda transformação é gravada em `data/processed/`, nunca sobrescrevendo a fonte. | Necessário para a EDA e para o treino futuro; não é lido em tempo de requisição. |
+| **D3 Dataset de tickets** | Contém **nome e e-mail** (dados pessoais). Não pode aparecer em log, gráfico, resposta da API ou exemplo de documentação. A EDA isola essas colunas e não as grava no arquivo processado. | O CSV original é preservado sem alteração; as transformações ficam no notebook da EDA, sem sobrescrever a fonte. | Necessário para a EDA e para o treino futuro; não é lido em tempo de requisição. |
 | **D4 Modelo de ML** *(futuro)* | Pesos e hiperparâmetros podem ser propriedade intelectual. | **Precisa de verificação de procedência (hash/assinatura)**: carregar um artefato adulterado é execução de código não confiável. | Necessário para `/predict` responder; exige *fallback* explícito caso o carregamento falhe. |
 
 ---

@@ -4,7 +4,8 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# Sem `-q` aqui: ele anularia o `-v` do `make test` / CI (`pytest tests/ -v`), deixando a
+# saída não-verbosa. A verbosidade fica a cargo da linha de comando.
 
 [tool.ruff]
 line-length = 100

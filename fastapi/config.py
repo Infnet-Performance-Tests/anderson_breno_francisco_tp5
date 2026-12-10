@@ -1,5 +1,27 @@
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Carrega um .env da raiz do repositório, se existir, para que
+# `cd fastapi && uvicorn main:app` (e `make run`) funcionem após `cp .env.example .env`,
+# sem depender só do docker-compose. Variáveis já presentes no ambiente têm precedência
+# (override=False), então CI, Docker e os testes não são afetados.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+# Valores de exemplo/placeholder (e o antigo default removido) que NÃO são segredos reais.
+# Um `.env` copiado do `.env.example` e não editado cai aqui, e o boot falha: senão o achado
+# Alto do pentest (segredo conhecido no repositório) reabriria pela porta dos fundos.
+_SEGREDOS_PLACEHOLDER = frozenset(
+    {
+        "replace-with-a-random-secret",
+        "local-development-only-secret-change-before-deploying",
+        "changeme",
+        "change-me",
+        "secret",
+    }
+)
 
 
 class ConfigError(RuntimeError):
@@ -23,6 +45,12 @@ def _require_jwt_secret() -> str:
             "JWT_SECRET_KEY não está definida. Gere uma chave aleatória "
             "(ex.: `openssl rand -hex 32`) e exporte-a antes de iniciar a API. "
             "Não há segredo padrão no código: a API não sobe sem essa variável."
+        )
+    if secret.lower() in _SEGREDOS_PLACEHOLDER:
+        raise ConfigError(
+            f"JWT_SECRET_KEY está com um valor de exemplo ({secret!r}), não um segredo real. "
+            "Gere uma chave aleatória (ex.: `openssl rand -hex 32`) e use-a: um segredo "
+            "conhecido no repositório reabriria o achado Alto do pentest."
         )
     return secret
 
