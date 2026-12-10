@@ -10,12 +10,15 @@ import json
 import httpx
 import pydantic
 import pytest
+import requests
+from agents import SQLiteSession
 
 from agente.atendente import (
     INSTRUCOES,
     LIMIAR_CONFIANCA,
     BuscarPredicaoInput,
     SuporteApi,
+    _buscar_predicao,
     construir_agente,
     formatar_resultado,
 )
@@ -106,3 +109,86 @@ def test_buscar_predicao_tem_input_pydantic_tipado():
     for invalido in (0, -1, "abc"):
         with pytest.raises(pydantic.ValidationError):
             BuscarPredicaoInput(prediction_id=invalido)
+
+
+class _RespostaFalsa:
+    """Resposta HTTP simulada, para testar `_buscar_predicao` sem servidor real."""
+
+    def __init__(self, status_code: int, payload: dict):
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self) -> dict:
+        return self._payload
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400 and self.status_code != 404:
+            raise requests.HTTPError(f"status {self.status_code}")
+
+
+class _SessaoFalsa:
+    """`requests.Session` simulada: /auth/token devolve token; o GET devolve `get_resp`."""
+
+    def __init__(self, get_resp: _RespostaFalsa):
+        self._get_resp = get_resp
+
+    def post(self, url: str, **kwargs) -> _RespostaFalsa:
+        return _RespostaFalsa(200, {"access_token": "tok-de-teste"})
+
+    def get(self, url: str, **kwargs) -> _RespostaFalsa:
+        return self._get_resp
+
+
+def test_buscar_predicao_200_devolve_predicao(monkeypatch):
+    """TP5, tarefa 1: a ferramenta autentica e consulta `GET /predictions/{id}` (caso 200)."""
+    api = SuporteApi(base_url="http://alvo", username="alice", password="alice123")
+    resp = _RespostaFalsa(
+        200,
+        {
+            "id": 1,
+            "intent": "refund_request",
+            "confidence": 0.912,
+            "text": "I need a refund for my last order",
+        },
+    )
+    monkeypatch.setattr(requests, "Session", lambda: _SessaoFalsa(resp))
+
+    saida = json.loads(_buscar_predicao(api, 1))
+
+    assert saida == {
+        "encontrada": True,
+        "id": 1,
+        "intencao": "refund_request",
+        "confianca": 0.912,
+        "texto": "I need a refund for my last order",
+    }
+
+
+def test_buscar_predicao_404_sinaliza_nao_encontrada(monkeypatch):
+    """Um ID inexistente ou de outro usuário responde 404 (controle de ownership)."""
+    api = SuporteApi(base_url="http://alvo", username="alice", password="alice123")
+    monkeypatch.setattr(requests, "Session", lambda: _SessaoFalsa(_RespostaFalsa(404, {})))
+
+    saida = json.loads(_buscar_predicao(api, 999))
+
+    assert saida["encontrada"] is False
+
+
+def test_sqlite_session_persiste_entre_instancias(tmp_path):
+    """TP5: a memória do agente (`SQLiteSession`) sobrevive ao fim do processo.
+
+    Duas instâncias distintas sobre o MESMO arquivo simulam 'fechar e reabrir': a 2ª
+    recupera o que a 1ª gravou, sem LLM.
+    """
+    db = tmp_path / "memoria_teste.db"
+    itens = [
+        {"role": "user", "content": "meu pedido 4471 chegou quebrado"},
+        {"role": "assistant", "content": "registrei como refund_request"},
+    ]
+    sessao1 = SQLiteSession("cliente-teste", str(db))
+    asyncio.run(sessao1.add_items(itens))
+
+    sessao2 = SQLiteSession("cliente-teste", str(db))
+    recuperados = asyncio.run(sessao2.get_items())
+
+    assert [i["content"] for i in recuperados] == [i["content"] for i in itens]

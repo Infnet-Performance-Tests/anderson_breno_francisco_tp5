@@ -67,7 +67,8 @@ da ferramenta — útil quando outro sistema (não uma pessoa) consome o JSON.
 | --- | --- |
 | `auto` (**padrão aqui**) | O modelo decide; com o prompt de atendimento, ele **chama** `classificar_intencao`. |
 | `none` | O agente **não** chama ferramenta (sem linha `[ferramenta]`). |
-| `required` / nome de ferramenta | **Rejeitado pelos modelos Claude 5**: o provedor devolve `HTTP 400 — tool_choice: type "tool" and "any" are not supported for this model`. |
+| `required` (obrigar alguma) | **Rejeitado pelos modelos Claude 5** (HTTP 400): `tool_choice: type "tool" and "any" are not supported for this model`. |
+| nome de ferramenta (forçar uma específica — **item 3(b)**) | Mesmo caso de forced tool use: o provedor **rejeita com o mesmo 400** — a própria mensagem acima nomeia tanto `any` (required) quanto `tool` (ferramenta nomeada). A demo roda esse caso como `[E]` (`tool_choice="classificar_intencao"`). |
 
 **Achado importante:** diferente de muitos provedores, **os modelos Claude 5 não suportam
 forced tool use** (`tool_choice="required"` nem forçar uma ferramenta nomeada). Por isso o agente

@@ -163,14 +163,12 @@ class BuscarPredicaoInput(BaseModel):
     )
 
 
-@function_tool
-def buscar_predicao(ctx: RunContextWrapper[SuporteApi], entrada: BuscarPredicaoInput) -> str:
-    """Busca uma predição já registrada, pelo seu ID, em `GET /predictions/{id}` (via requests).
+def _buscar_predicao(api: SuporteApi, prediction_id: int) -> str:
+    """Lógica de `buscar_predicao`, separada da ferramenta para ser testável sem o SDK.
 
-    Use quando o cliente se referir a uma consulta/predição anterior pelo número. A API só
-    devolve predições do próprio usuário; um ID inexistente ou de outro usuário responde 404.
+    Faz `POST /auth/token` e `GET /predictions/{id}` com `requests` e devolve o JSON que o
+    agente lê. Coberta por `tests/test_agente.py` (casos 200 e 404), com o HTTP simulado.
     """
-    api = ctx.context
     try:
         sessao = requests.Session()
         resp = sessao.post(
@@ -181,7 +179,7 @@ def buscar_predicao(ctx: RunContextWrapper[SuporteApi], entrada: BuscarPredicaoI
         resp.raise_for_status()
         token = resp.json()["access_token"]
         resp = sessao.get(
-            f"{api.base_url}/predictions/{entrada.prediction_id}",
+            f"{api.base_url}/predictions/{prediction_id}",
             headers={"Authorization": f"Bearer {token}"},
             timeout=15,
         )
@@ -206,6 +204,16 @@ def buscar_predicao(ctx: RunContextWrapper[SuporteApi], entrada: BuscarPredicaoI
         return json.dumps(
             {"erro": f"consulta indisponível ({type(exc).__name__})"}, ensure_ascii=False
         )
+
+
+@function_tool
+def buscar_predicao(ctx: RunContextWrapper[SuporteApi], entrada: BuscarPredicaoInput) -> str:
+    """Busca uma predição já registrada, pelo seu ID, em `GET /predictions/{id}` (via requests).
+
+    Use quando o cliente se referir a uma consulta/predição anterior pelo número. A API só
+    devolve predições do próprio usuário; um ID inexistente ou de outro usuário responde 404.
+    """
+    return _buscar_predicao(ctx.context, entrada.prediction_id)
 
 
 FERRAMENTAS = [classificar_intencao, buscar_predicao]
@@ -349,6 +357,14 @@ async def demo_comportamento(api) -> None:
         api,
         tool_use_behavior="run_llm_again",
         tool_choice="required",
+    )
+    await _rodar_config(
+        "[E] tool_choice='classificar_intencao' (forçar uma ferramenta NOMEADA — item 3b do TP5)",
+        "forçar uma ferramenta específica também é forced tool use; nos modelos Claude 5 o "
+        "provedor REJEITA com o MESMO HTTP 400 de [D] (a mensagem nomeia 'tool' e 'any').",
+        api,
+        tool_use_behavior="run_llm_again",
+        tool_choice="classificar_intencao",
     )
 
 

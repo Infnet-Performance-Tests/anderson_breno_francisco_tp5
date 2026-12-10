@@ -8,7 +8,9 @@ services:
     # definida — não há segredo padrão (correção do achado Alto do pentest).
     # Gere a chave com `openssl rand -hex 32` e coloque-a no .env.
     environment:
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?defina JWT_SECRET_KEY no .env (ex.: openssl rand -hex 32)}
+      # Entre aspas: a mensagem do `:?` contém ":" e, sem aspas, o YAML a leria como
+      # mapa aninhado e quebraria o parse do arquivo inteiro.
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?defina JWT_SECRET_KEY no .env (ex.: openssl rand -hex 32)}"
     env_file:
       - path: .env
         required: false

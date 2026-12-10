@@ -1,6 +1,6 @@
 # Publicação da API do TP4
 
-Use o Render Free para a demonstração HTTP da API. Para a atividade adversarial do TP4, alinhe com o professor o uso de um ambiente de laboratório isolado. A política do Render permite avaliações do próprio serviço, exige consentimento explícito para avaliações da infraestrutura de outro usuário e proíbe DoS e testes diretos da infraestrutura compartilhada sem autorização.
+Use o Render Free para a demonstração HTTP da API. A atividade adversarial do TP4 ocorre em um ambiente de laboratório isolado, combinado previamente entre os grupos e o professor. A política do Render permite avaliações do próprio serviço, exige consentimento explícito para avaliações da infraestrutura de outro usuário e proíbe DoS e testes diretos da infraestrutura compartilhada sem autorização.
 
 [Política de testes do Render](https://render.com/docs/penetration-testing)
 
